@@ -18,6 +18,7 @@ import com.pune.crowdprediction.service.TouristPlaceService;
 import com.pune.crowdprediction.service.TripPlannerService;
 import com.pune.crowdprediction.service.UserService;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -30,6 +31,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api")
+@RequiredArgsConstructor
 public class CrowdApiController {
 
     private final TouristPlaceService placeService;
@@ -37,18 +39,6 @@ public class CrowdApiController {
     private final PredictionService predictionService;
     private final LiveCrowdService liveCrowdService;
     private final UserService userService;
-
-    public CrowdApiController(TouristPlaceService placeService,
-                              TripPlannerService tripPlannerService,
-                              PredictionService predictionService,
-                              LiveCrowdService liveCrowdService,
-                              UserService userService) {
-        this.placeService = placeService;
-        this.tripPlannerService = tripPlannerService;
-        this.predictionService = predictionService;
-        this.liveCrowdService = liveCrowdService;
-        this.userService = userService;
-    }
 
     @GetMapping("/places")
     public List<TouristPlace> listPlaces() {
@@ -59,8 +49,8 @@ public class CrowdApiController {
     public ResponseEntity<PlannedVisitResponse> savePlan(@Valid @RequestBody PlanVisitForm form,
                                                          Principal principal) {
         User user = userService.findByEmailOrThrow(principal.getName());
-        PlannedVisit saved = tripPlannerService.saveOrUpdatePlan(user, form);
-        return ResponseEntity.status(HttpStatus.CREATED).body(toPlanResponse(saved));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(toPlanResponse(tripPlannerService.saveOrUpdatePlan(user, form)));
     }
 
     @GetMapping("/plans/my")
@@ -76,20 +66,11 @@ public class CrowdApiController {
             @PathVariable Long placeId,
             @RequestParam(value = "date", required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        LocalDate targetDate = (date != null) ? date : LocalDate.now().plusDays(1);
+        LocalDate targetDate = date != null ? date : LocalDate.now().plusDays(1);
         TouristPlace place = placeService.findByIdOrThrow(placeId);
 
         PredictionResult prediction = predictionService.predict(place, targetDate);
         LiveCrowdSummary live = liveCrowdService.getLiveSummary(placeId);
-        List<AlternativeResponse> alternatives = predictionService
-                .findLessCrowdedAlternatives(place, targetDate, prediction, live)
-                .stream()
-                .map(this::toAlternativeResponse)
-                .toList();
-
-        List<LiveReportResponse> recentReports = live.getRecentReports().stream()
-                .map(this::toReportResponse)
-                .toList();
 
         return new PredictionApiResponse(
                 place.getPlaceId(),
@@ -109,8 +90,10 @@ public class CrowdApiController {
                 live.getLatestParkingStatus(),
                 live.getAverageWaitMinutes(),
                 live.getVerifiedCount(),
-                recentReports,
-                alternatives
+                live.getRecentReports().stream().map(this::toReportResponse).toList(),
+                predictionService.findLessCrowdedAlternatives(place, targetDate, prediction, live).stream()
+                        .map(this::toAlternativeResponse)
+                        .toList()
         );
     }
 
@@ -120,8 +103,8 @@ public class CrowdApiController {
             @Valid @RequestBody LiveReportForm form,
             Principal principal) {
         User user = userService.findByEmailOrThrow(principal.getName());
-        LiveCrowdReport saved = liveCrowdService.submitReport(user, placeId, form, null);
-        return ResponseEntity.status(HttpStatus.CREATED).body(toReportResponse(saved));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(toReportResponse(liveCrowdService.submitReport(user, placeId, form, null)));
     }
 
     @GetMapping("/admin/reports")

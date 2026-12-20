@@ -1,6 +1,5 @@
 package com.pune.crowdprediction.security;
 
-import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -22,37 +21,36 @@ public class JwtService {
                       @Value("${app.jwt.expiration-ms:86400000}") long expirationMs) {
         byte[] keyBytes = secret.getBytes(StandardCharsets.UTF_8);
         if (keyBytes.length < 32) {
-            throw new IllegalArgumentException("app.jwt.secret must be at least 32 bytes for HS256.");
+            throw new IllegalArgumentException("app.jwt.secret must be at least 32 bytes.");
         }
         this.signingKey = Keys.hmacShaKeyFor(keyBytes);
         this.expirationMs = expirationMs;
     }
 
     public String generateToken(String email, String role) {
-        Date now = new Date();
-        Date expiry = new Date(now.getTime() + expirationMs);
+        long now = System.currentTimeMillis();
         return Jwts.builder()
                 .subject(email)
                 .claim("role", role)
-                .issuedAt(now)
-                .expiration(expiry)
+                .issuedAt(new Date(now))
+                .expiration(new Date(now + expirationMs))
                 .signWith(signingKey)
                 .compact();
     }
 
     public String extractEmail(String token) {
-        return parseClaims(token).getSubject();
+        return Jwts.parser()
+                .verifyWith(signingKey)
+                .build()
+                .parseSignedClaims(token)
+                .getPayload()
+                .getSubject();
     }
 
     public boolean isTokenValid(String token, UserDetails userDetails) {
         try {
-            Claims claims = parseClaims(token);
-            String subject = claims.getSubject();
-            Date expiration = claims.getExpiration();
-            return subject != null
-                    && subject.equalsIgnoreCase(userDetails.getUsername())
-                    && expiration != null
-                    && expiration.after(new Date());
+            String subject = extractEmail(token);
+            return subject != null && subject.equalsIgnoreCase(userDetails.getUsername());
         } catch (JwtException | IllegalArgumentException ex) {
             return false;
         }
@@ -60,13 +58,5 @@ public class JwtService {
 
     public long getExpirationMs() {
         return expirationMs;
-    }
-
-    private Claims parseClaims(String token) {
-        return Jwts.parser()
-                .verifyWith(signingKey)
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
     }
 }

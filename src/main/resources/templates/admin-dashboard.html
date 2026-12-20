@@ -10,7 +10,7 @@
             <div class="page-kicker">Administration &middot; ROLE_ADMIN</div>
             <h1 class="page-title">Heritage Crowd Admin Console</h1>
             <p class="page-lead">
-                Manage Pune &amp; Sahyadri destinations, bulk CSV imports, holiday surge dates, and live traveler reports.
+                Manage Pune &amp; Sahyadri destinations, holiday surge dates, and live traveler reports.
             </p>
         </div>
         <a th:href="@{/plan-visit}" class="btn btn-outline btn-sm">Open tourist planner &rarr;</a>
@@ -44,10 +44,9 @@
         </button>
     </div>
 
-    <!-- Tab 1: Places & CSV -->
+    <!-- Tab 1: Places -->
     <section class="tab-panel stack-lg" th:classappend="${activeTab == 'places'} ? 'is-active'" id="places-pane" role="tabpanel">
-        <div class="grid-2-asymmetric">
-            <div class="panel">
+        <div class="panel">
                 <div class="card-header-row">
                     <h2 style="font-size: 1.25rem;" th:text="${editingPlace} ? 'Edit tourist place' : 'Add new tourist place'">
                         Add new tourist place
@@ -157,26 +156,6 @@
                         </button>
                     </div>
                 </form>
-            </div>
-
-            <div class="panel">
-                <h2 style="font-size: 1.2rem; margin-bottom: 0.45rem;">Import CSV dataset</h2>
-                <p class="text-sm text-muted" style="margin-bottom: 1rem;">
-                    Upload <code>Maharashtra_Tourist_Places.csv</code> to bulk-import or update metadata.
-                    Leave region filter blank to import all rows, or filter e.g. <code>Pune City</code>.
-                </p>
-                <form th:action="@{/admin/places/import}" method="post" enctype="multipart/form-data" class="stack-md">
-                    <div class="field">
-                        <label class="field-label text-xs">CSV file *</label>
-                        <input type="file" name="csvFile" class="input input-sm" accept=".csv" required>
-                    </div>
-                    <div class="field">
-                        <label class="field-label text-xs">Optional region filter</label>
-                        <input type="text" name="regionFilter" class="input input-sm" placeholder="e.g. Pune City">
-                    </div>
-                    <button type="submit" class="btn btn-forest btn-sm btn-block">Import CSV places</button>
-                </form>
-            </div>
         </div>
 
         <div class="panel">

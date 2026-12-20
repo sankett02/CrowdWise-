@@ -75,13 +75,6 @@
             <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
 
-        <!-- Apache Commons CSV for Admin CSV Import -->
-        <dependency>
-            <groupId>org.apache.commons</groupId>
-            <artifactId>commons-csv</artifactId>
-            <version>1.11.0</version>
-        </dependency>
-
         <!-- H2 Database for Tests & Optional Dev Profile -->
         <dependency>
             <groupId>com.h2database</groupId>

@@ -7,6 +7,7 @@ import com.pune.crowdprediction.service.HolidayService;
 import com.pune.crowdprediction.service.LiveCrowdService;
 import com.pune.crowdprediction.service.TouristPlaceService;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -16,24 +17,16 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 @Controller
 @RequestMapping("/admin")
+@RequiredArgsConstructor
 public class AdminController {
 
     private final TouristPlaceService placeService;
     private final HolidayService holidayService;
     private final LiveCrowdService liveCrowdService;
-
-    public AdminController(TouristPlaceService placeService,
-                           HolidayService holidayService,
-                           LiveCrowdService liveCrowdService) {
-        this.placeService = placeService;
-        this.holidayService = holidayService;
-        this.liveCrowdService = liveCrowdService;
-    }
 
     @GetMapping({"", "/dashboard"})
     public String adminDashboard(@RequestParam(value = "editPlaceId", required = false) Long editPlaceId,
@@ -53,10 +46,7 @@ public class AdminController {
             model.addAttribute("holidayForm", new HolidayForm());
         }
 
-        model.addAttribute("places", placeService.findAllOrdered());
-        model.addAttribute("holidays", holidayService.findAll());
-        model.addAttribute("reports", liveCrowdService.findAllReportsForModeration());
-        model.addAttribute("activeTab", tab != null ? tab : "places");
+        populateDashboardLists(model, tab != null ? tab : "places");
         return "admin-dashboard";
     }
 
@@ -67,20 +57,15 @@ public class AdminController {
                             Model model) {
         if (bindingResult.hasErrors()) {
             model.addAttribute("holidayForm", new HolidayForm());
-            model.addAttribute("places", placeService.findAllOrdered());
-            model.addAttribute("holidays", holidayService.findAll());
-            model.addAttribute("reports", liveCrowdService.findAllReportsForModeration());
             model.addAttribute("editingPlace", placeForm.getPlaceId() != null);
-            model.addAttribute("activeTab", "places");
+            populateDashboardLists(model, "places");
             return "admin-dashboard";
         }
         try {
             TouristPlace saved = placeService.saveOrUpdate(placeForm);
-            redirectAttributes.addFlashAttribute("adminSuccess",
-                    "Saved destination: " + saved.getName());
+            redirectAttributes.addFlashAttribute("adminSuccess", "Saved destination: " + saved.getName());
         } catch (Exception ex) {
-            redirectAttributes.addFlashAttribute("adminError",
-                    "Could not save destination: " + ex.getMessage());
+            redirectAttributes.addFlashAttribute("adminError", "Could not save destination: " + ex.getMessage());
         }
         return "redirect:/admin?tab=places";
     }
@@ -92,21 +77,6 @@ public class AdminController {
         return "redirect:/admin?tab=places";
     }
 
-    @PostMapping("/places/import")
-    public String importPlacesCsv(@RequestParam("csvFile") MultipartFile csvFile,
-                                  @RequestParam(value = "regionFilter", required = false) String regionFilter,
-                                  RedirectAttributes redirectAttributes) {
-        try {
-            int count = placeService.importFromCsv(csvFile, regionFilter);
-            redirectAttributes.addFlashAttribute("adminSuccess",
-                    "Imported/updated " + count + " destinations from CSV.");
-        } catch (Exception ex) {
-            redirectAttributes.addFlashAttribute("adminError",
-                    "CSV import failed: " + ex.getMessage());
-        }
-        return "redirect:/admin?tab=places";
-    }
-
     @PostMapping("/holidays")
     public String saveHoliday(@Valid @ModelAttribute("holidayForm") HolidayForm holidayForm,
                               BindingResult bindingResult,
@@ -114,11 +84,8 @@ public class AdminController {
                               Model model) {
         if (bindingResult.hasErrors()) {
             model.addAttribute("placeForm", new PlaceForm());
-            model.addAttribute("places", placeService.findAllOrdered());
-            model.addAttribute("holidays", holidayService.findAll());
-            model.addAttribute("reports", liveCrowdService.findAllReportsForModeration());
             model.addAttribute("editingPlace", false);
-            model.addAttribute("activeTab", "holidays");
+            populateDashboardLists(model, "holidays");
             return "admin-dashboard";
         }
         holidayService.saveHoliday(holidayForm);
@@ -146,5 +113,12 @@ public class AdminController {
         liveCrowdService.deleteReportPhotoOnly(reportId);
         redirectAttributes.addFlashAttribute("adminSuccess", "Uploaded photo removed from report.");
         return "redirect:/admin?tab=moderation";
+    }
+
+    private void populateDashboardLists(Model model, String activeTab) {
+        model.addAttribute("places", placeService.findAllOrdered());
+        model.addAttribute("holidays", holidayService.findAll());
+        model.addAttribute("reports", liveCrowdService.findAllReportsForModeration());
+        model.addAttribute("activeTab", activeTab);
     }
 }

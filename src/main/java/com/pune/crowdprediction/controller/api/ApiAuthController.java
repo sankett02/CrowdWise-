@@ -7,6 +7,7 @@ import com.pune.crowdprediction.model.User;
 import com.pune.crowdprediction.security.JwtService;
 import com.pune.crowdprediction.service.UserService;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -18,52 +19,35 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/auth")
+@RequiredArgsConstructor
 public class ApiAuthController {
 
     private final AuthenticationManager authenticationManager;
     private final UserService userService;
     private final JwtService jwtService;
 
-    public ApiAuthController(AuthenticationManager authenticationManager,
-                             UserService userService,
-                             JwtService jwtService) {
-        this.authenticationManager = authenticationManager;
-        this.userService = userService;
-        this.jwtService = jwtService;
-    }
-
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody ApiLoginRequest request) {
-        String normalizedEmail = request.getEmail().trim().toLowerCase();
-        authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(normalizedEmail, request.getPassword())
-        );
-
-        User user = userService.findByEmailOrThrow(normalizedEmail);
-        String token = jwtService.generateToken(user.getEmail(), user.getRole().name());
-
-        return ResponseEntity.ok(new AuthResponse(
-                token,
-                "Bearer",
-                jwtService.getExpirationMs(),
-                user.getEmail(),
-                user.getFullName(),
-                user.getRole().name()
-        ));
+        String email = request.email().trim().toLowerCase();
+        authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(email, request.password()));
+        return ResponseEntity.ok(buildAuthResponse(userService.findByEmailOrThrow(email)));
     }
 
     @PostMapping("/register")
     public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
-        User user = userService.registerTourist(request);
-        String token = jwtService.generateToken(user.getEmail(), user.getRole().name());
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(buildAuthResponse(userService.registerTourist(request)));
+    }
 
-        return ResponseEntity.status(HttpStatus.CREATED).body(new AuthResponse(
+    private AuthResponse buildAuthResponse(User user) {
+        String token = jwtService.generateToken(user.getEmail(), user.getRole().name());
+        return new AuthResponse(
                 token,
                 "Bearer",
                 jwtService.getExpirationMs(),
                 user.getEmail(),
                 user.getFullName(),
                 user.getRole().name()
-        ));
+        );
     }
 }
