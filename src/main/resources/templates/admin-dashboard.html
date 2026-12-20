@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Admin Console')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+<main class="page-shell page-section">
+    <div class="page-intro">
+        <div>
+            <div class="page-kicker">Administration &middot; ROLE_ADMIN</div>
+            <h1 class="page-title">Heritage Crowd Admin Console</h1>
+            <p class="page-lead">
+                Manage Pune &amp; Sahyadri destinations, bulk CSV imports, holiday surge dates, and live traveler reports.
+            </p>
+        </div>
+        <a th:href="@{/plan-visit}" class="btn btn-outline btn-sm">Open tourist planner &rarr;</a>
+    </div>
+
+    <div th:if="${adminSuccess}" class="notice notice-success" role="alert">
+        <div class="notice-body" th:text="${adminSuccess}"></div>
+        <button type="button" class="notice-close" data-alert-close aria-label="Dismiss">&times;</button>
+    </div>
+    <div th:if="${adminError}" class="notice notice-error" role="alert">
+        <div class="notice-body" th:text="${adminError}"></div>
+        <button type="button" class="notice-close" data-alert-close aria-label="Dismiss">&times;</button>
+    </div>
+
+    <!-- Pure Vanilla JS Tabs -->
+    <div class="tabs-bar" role="tablist">
+        <button class="tab-btn" type="button" role="tab"
+                th:classappend="${activeTab == 'places'} ? 'is-active'"
+                data-tab-target="#places-pane">
+            Tourist Places (<span class="mono" th:text="${places.size()}">0</span>)
+        </button>
+        <button class="tab-btn" type="button" role="tab"
+                th:classappend="${activeTab == 'holidays'} ? 'is-active'"
+                data-tab-target="#holidays-pane">
+            Holiday Calendar (<span class="mono" th:text="${holidays.size()}">0</span>)
+        </button>
+        <button class="tab-btn" type="button" role="tab"
+                th:classappend="${activeTab == 'moderation'} ? 'is-active'"
+                data-tab-target="#moderation-pane">
+            Moderate Live Reports (<span class="mono" th:text="${reports.size()}">0</span>)
+        </button>
+    </div>
+
+    <!-- Tab 1: Places & CSV -->
+    <section class="tab-panel stack-lg" th:classappend="${activeTab == 'places'} ? 'is-active'" id="places-pane" role="tabpanel">
+        <div class="grid-2-asymmetric">
+            <div class="panel">
+                <div class="card-header-row">
+                    <h2 style="font-size: 1.25rem;" th:text="${editingPlace} ? 'Edit tourist place' : 'Add new tourist place'">
+                        Add new tourist place
+                    </h2>
+                    <a th:if="${editingPlace}" th:href="@{/admin(tab='places')}" class="btn btn-outline btn-sm">
+                        Cancel edit
+                    </a>
+                </div>
+
+                <form th:action="@{/admin/places}" th:object="${placeForm}" method="post" class="admin-form-grid">
+                    <input type="hidden" th:field="*{placeId}">
+
+                    <div class="field col-span-6">
+                        <label class="field-label text-xs">Place name *</label>
+                        <input type="text" class="input input-sm" th:field="*{name}" required>
+                        <div class="field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></div>
+                    </div>
+                    <div class="field col-span-6">
+                        <label class="field-label text-xs">Location *</label>
+                        <input type="text" class="input input-sm" th:field="*{location}" required>
+                    </div>
+
+                    <div class="field col-span-4">
+                        <label class="field-label text-xs">Category *</label>
+                        <input type="text" class="input input-sm" th:field="*{category}" placeholder="Fort &amp; Trekking" required>
+                    </div>
+                    <div class="field col-span-4">
+                        <label class="field-label text-xs">Broad category *</label>
+                        <input type="text" class="input input-sm" th:field="*{broadCategory}" required>
+                    </div>
+                    <div class="field col-span-4">
+                        <label class="field-label text-xs">Dataset region *</label>
+                        <input type="text" class="input input-sm" th:field="*{datasetRegion}" required>
+                    </div>
+
+                    <div class="field col-span-3">
+                        <label class="field-label text-xs">Latitude *</label>
+                        <input type="number" step="0.000001" class="input input-sm mono" th:field="*{latitude}" required>
+                    </div>
+                    <div class="field col-span-3">
+                        <label class="field-label text-xs">Longitude *</label>
+                        <input type="number" step="0.000001" class="input input-sm mono" th:field="*{longitude}" required>
+                    </div>
+                    <div class="field col-span-3">
+                        <label class="field-label text-xs">Capacity *</label>
+                        <input type="number" min="1" class="input input-sm mono" th:field="*{appThresholdCapacity}" required>
+                    </div>
+                    <div class="field col-span-3">
+                        <label class="field-label text-xs">Min fee (INR)</label>
+                        <input type="number" step="0.5" min="0" class="input input-sm mono" th:field="*{minimumFeeInr}">
+                    </div>
+
+                    <div class="field col-span-6">
+                        <label class="field-label text-xs">Transport / distance</label>
+                        <input type="text" class="input input-sm" th:field="*{transportDistance}">
+                    </div>
+                    <div class="field col-span-3">
+                        <label class="field-label text-xs">Opening timings</label>
+                        <input type="text" class="input input-sm" th:field="*{openingTimings}">
+                    </div>
+                    <div class="field col-span-3">
+                        <label class="field-label text-xs">Entry fee text</label>
+                        <input type="text" class="input input-sm" th:field="*{entryFeeCost}">
+                    </div>
+
+                    <div class="field col-span-4">
+                        <label class="field-label text-xs">Best season</label>
+                        <input type="text" class="input input-sm" th:field="*{bestSeason}">
+                    </div>
+                    <div class="field col-span-4">
+                        <label class="field-label text-xs">Season group</label>
+                        <select class="select select-sm" th:field="*{seasonGroup}">
+                            <option value="Winter / Pleasant Season">Winter / Pleasant Season</option>
+                            <option value="Monsoon / Post-Monsoon">Monsoon / Post-Monsoon</option>
+                            <option value="Summer / Hill Season">Summer / Hill Season</option>
+                            <option value="Other / Year-round / Mixed">Other / Year-round / Mixed</option>
+                        </select>
+                    </div>
+                    <div class="field col-span-4">
+                        <label class="field-label text-xs">Ideal duration</label>
+                        <input type="text" class="input input-sm" th:field="*{idealDuration}">
+                    </div>
+
+                    <div class="field col-span-4">
+                        <label class="field-label text-xs">Peak crowd days</label>
+                        <input type="text" class="input input-sm" th:field="*{peakCrowdInfo}">
+                    </div>
+                    <div class="field col-span-4">
+                        <label class="field-label text-xs">Suitable for</label>
+                        <input type="text" class="input input-sm" th:field="*{suitableFor}">
+                    </div>
+                    <div class="col-span-4" style="display:flex; align-items:flex-end;">
+                        <label class="check-row" for="weekendPeakCheck">
+                            <input type="checkbox" id="weekendPeakCheck" th:field="*{weekendPeak}">
+                            <span>Weekend peak spot (0.70)</span>
+                        </label>
+                    </div>
+
+                    <div class="field col-span-12">
+                        <label class="field-label text-xs">Highlights</label>
+                        <textarea class="textarea textarea-sm" rows="2" th:field="*{highlights}"></textarea>
+                    </div>
+
+                    <div class="col-span-12">
+                        <button type="submit" class="btn btn-primary btn-sm">
+                            <span th:text="${editingPlace} ? 'Update destination' : 'Save destination'">Save destination</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="panel">
+                <h2 style="font-size: 1.2rem; margin-bottom: 0.45rem;">Import CSV dataset</h2>
+                <p class="text-sm text-muted" style="margin-bottom: 1rem;">
+                    Upload <code>Maharashtra_Tourist_Places.csv</code> to bulk-import or update metadata.
+                    Leave region filter blank to import all rows, or filter e.g. <code>Pune City</code>.
+                </p>
+                <form th:action="@{/admin/places/import}" method="post" enctype="multipart/form-data" class="stack-md">
+                    <div class="field">
+                        <label class="field-label text-xs">CSV file *</label>
+                        <input type="file" name="csvFile" class="input input-sm" accept=".csv" required>
+                    </div>
+                    <div class="field">
+                        <label class="field-label text-xs">Optional region filter</label>
+                        <input type="text" name="regionFilter" class="input input-sm" placeholder="e.g. Pune City">
+                    </div>
+                    <button type="submit" class="btn btn-forest btn-sm btn-block">Import CSV places</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h2 style="font-size: 1.2rem; margin-bottom: 0.9rem;">All seeded &amp; managed destinations</h2>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Region / Category</th>
+                            <th>Capacity</th>
+                            <th>Season Group</th>
+                            <th>Weekend Peak</th>
+                            <th class="is-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="p : ${places}">
+                            <td>
+                                <div class="fw-semibold" th:text="${p.name}">Place</div>
+                                <div class="text-xs text-muted" th:text="${p.location}">Location</div>
+                            </td>
+                            <td>
+                                <span class="pill pill-neutral" th:text="${p.datasetRegion}">Region</span>
+                                <div class="text-xs text-muted" style="margin-top:0.25rem;" th:text="${p.broadCategory}">Category</div>
+                            </td>
+                            <td class="mono" th:text="${p.appThresholdCapacity}">100</td>
+                            <td th:text="${p.seasonGroup}">Season</td>
+                            <td>
+                                <span th:if="${p.weekendPeak}" class="pill tone-moderate">Yes (0.70)</span>
+                                <span th:unless="${p.weekendPeak}" class="pill pill-neutral">No (0.60)</span>
+                            </td>
+                            <td class="is-right" style="white-space: nowrap;">
+                                <a th:href="@{/predictions/{id}(id=${p.placeId})}" class="btn btn-outline btn-sm">Forecast</a>
+                                <a th:href="@{/admin(editPlaceId=${p.placeId}, tab='places')}" class="btn btn-outline btn-sm">Edit</a>
+                                <form th:action="@{/admin/places/{id}/delete(id=${p.placeId})}" method="post" style="display:inline;"
+                                      onsubmit="return confirm('Delete this place and its associated plans/reports?');">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- Tab 2: Holiday Calendar -->
+    <section class="tab-panel" th:classappend="${activeTab == 'holidays'} ? 'is-active'" id="holidays-pane" role="tabpanel">
+        <div class="grid-2-asymmetric">
+            <div class="panel">
+                <h2 style="font-size: 1.2rem; margin-bottom: 1rem;">Configured holiday &amp; festival dates</h2>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Event name</th>
+                                <th>Scope</th>
+                                <th>Surge</th>
+                                <th class="is-right">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="h : ${holidays}">
+                                <td class="fw-semibold mono" th:text="${#temporals.format(h.eventDate, 'dd MMM yyyy')}">Date</td>
+                                <td th:text="${h.eventName}">Event</td>
+                                <td>
+                                    <span th:if="${h.place == null}" class="pill pill-accent">All places</span>
+                                    <span th:if="${h.place != null}" class="pill pill-neutral" th:text="${h.place.name}"></span>
+                                </td>
+                                <td class="mono" th:text="${#numbers.formatDecimal(h.surgeFactor, 1, 2)}">0.90</td>
+                                <td class="is-right">
+                                    <form th:action="@{/admin/holidays/{id}/delete(id=${h.holidayId})}" method="post" style="display:inline;">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h2 style="font-size: 1.2rem; margin-bottom: 1rem;">Add public holiday / event surge</h2>
+                <form th:action="@{/admin/holidays}" th:object="${holidayForm}" method="post" class="stack-md">
+                    <div class="field">
+                        <label class="field-label text-xs">Event name *</label>
+                        <input type="text" class="input input-sm" th:field="*{eventName}"
+                               placeholder="e.g. Diwali Weekend / Shiv Jayanti" required>
+                    </div>
+                    <div class="field">
+                        <label class="field-label text-xs">Event date *</label>
+                        <input type="date" class="input input-sm" th:field="*{eventDate}" required>
+                    </div>
+                    <div class="field">
+                        <label class="field-label text-xs">Scope (optional specific place)</label>
+                        <select class="select select-sm" th:field="*{placeId}">
+                            <option value="">All destinations (Public holiday)</option>
+                            <option th:each="p : ${places}" th:value="${p.placeId}" th:text="${p.name}"></option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label class="field-label text-xs">Surge factor (0.10 – 1.00) *</label>
+                        <input type="number" step="0.05" min="0.10" max="1.00"
+                               class="input input-sm mono" th:field="*{surgeFactor}" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm btn-block">Add holiday surge</button>
+                </form>
+            </div>
+        </div>
+    </section>
+
+    <!-- Tab 3: Live Crowd Moderation -->
+    <section class="tab-panel" th:classappend="${activeTab == 'moderation'} ? 'is-active'" id="moderation-pane" role="tabpanel">
+        <div class="panel">
+            <h2 style="font-size: 1.2rem; margin-bottom: 1rem;">Live crowd reports &amp; uploaded photo moderation</h2>
+
+            <div th:if="${#lists.isEmpty(reports)}" class="empty-state">
+                No live crowd reports have been submitted yet.
+            </div>
+
+            <div class="table-wrap" th:unless="${#lists.isEmpty(reports)}">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Reported at</th>
+                            <th>Place &amp; reporter</th>
+                            <th>Condition</th>
+                            <th>Comment</th>
+                            <th>Photo</th>
+                            <th class="is-right">Moderation</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="r : ${reports}">
+                            <td class="mono" style="white-space: nowrap;" th:text="${#temporals.format(r.reportedAt, 'dd MMM, hh:mm a')}">Time</td>
+                            <td>
+                                <div class="fw-semibold" th:text="${r.place.name}">Place</div>
+                                <div class="text-xs text-muted" th:text="${r.user.fullName + ' (' + r.user.email + ')'}">User</div>
+                            </td>
+                            <td>
+                                <div class="row-wrap">
+                                    <span class="pill" th:classappend="${r.crowdLevel.badgeClass}" th:text="${r.crowdLevel}">HIGH</span>
+                                    <span class="pill" th:classappend="${r.parkingStatus.badgeClass}" th:text="${r.parkingStatus.label}">Parking</span>
+                                </div>
+                                <div th:if="${r.isVerifiedOnSite}" class="text-xs text-success fw-semibold" style="margin-top:0.25rem;">
+                                    Verified On-Site
+                                </div>
+                            </td>
+                            <td th:text="${r.comment != null ? r.comment : '—'}">Comment</td>
+                            <td>
+                                <a th:if="${r.photoUrl != null}" th:href="${r.photoUrl}" target="_blank" rel="noopener">
+                                    <img th:src="${r.photoUrl}" alt="Report Photo" class="admin-photo-thumb">
+                                </a>
+                                <span th:if="${r.photoUrl == null}" class="text-muted text-xs">None</span>
+                            </td>
+                            <td class="is-right" style="white-space: nowrap;">
+                                <form th:if="${r.photoUrl != null}"
+                                      th:action="@{/admin/reports/{id}/delete-photo(id=${r.reportId})}"
+                                      method="post" style="display:inline;">
+                                    <button type="submit" class="btn btn-outline-warn btn-sm">Remove photo</button>
+                                </form>
+                                <form th:action="@{/admin/reports/{id}/delete(id=${r.reportId})}"
+                                      method="post" style="display:inline;"
+                                      onsubmit="return confirm('Delete this live report?');">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

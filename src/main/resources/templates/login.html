@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Sign In')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+<main class="page-shell">
+    <div class="auth-center">
+        <section class="panel">
+            <h1 style="font-size: 1.5rem; margin-bottom: 0.35rem;">Sign In</h1>
+            <p class="text-muted text-sm" style="margin-bottom: 1.25rem;">
+                Pune &amp; Sahyadri Tourist Crowd Prediction App
+            </p>
+
+            <div th:if="${param.error}" class="notice notice-error" role="alert">
+                <div class="notice-body">Invalid email or password. Please try again.</div>
+            </div>
+            <div th:if="${param.logout}" class="notice notice-info" role="alert">
+                <div class="notice-body">You have been signed out safely.</div>
+            </div>
+            <div th:if="${successMessage}" class="notice notice-success" role="alert">
+                <div class="notice-body" th:text="${successMessage}"></div>
+            </div>
+
+            <form th:action="@{/login}" method="post" class="stack-md">
+                <div class="field">
+                    <label for="email" class="field-label">Email address</label>
+                    <input type="email" class="input" id="email" name="email"
+                           placeholder="you@pune.travel" required autofocus>
+                </div>
+
+                <div class="field">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <label for="password" class="field-label">Password</label>
+                        <a th:href="@{/forgot-password}" class="text-xs">Forgot password?</a>
+                    </div>
+                    <div class="password-wrap">
+                        <input type="password" class="input" id="password" name="password"
+                               placeholder="Enter your password" required>
+                        <button type="button" class="password-toggle" data-toggle-password="password">Show</button>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-block">Sign in</button>
+            </form>
+
+            <p class="text-sm text-muted" style="text-align:center; margin-top: 1rem;">
+                New user? <a th:href="@{/register}">Create a tourist account</a>
+            </p>
+
+            <div class="demo-box">
+                <div class="demo-label">Demo Accounts</div>
+                <div class="row-wrap">
+                    <button type="button" class="btn btn-outline btn-sm"
+                            data-demo-email="tourist@pune.travel" data-demo-password="Tourist@123">
+                        Fill Tourist
+                    </button>
+                    <button type="button" class="btn btn-dark btn-sm"
+                            data-demo-email="admin@pune.travel" data-demo-password="Admin@123">
+                        Fill Admin
+                    </button>
+                </div>
+            </div>
+        </section>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

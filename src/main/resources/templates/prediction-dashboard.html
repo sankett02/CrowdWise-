@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${place.name + ' - Crowd Prediction'})}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+<main class="page-shell page-section stack-lg">
+    <!-- Flash Notices -->
+    <div th:if="${planSuccess}" class="notice notice-success" role="alert">
+        <div class="notice-body" th:text="${planSuccess}"></div>
+        <button type="button" class="notice-close" data-alert-close aria-label="Dismiss">&times;</button>
+    </div>
+    <div th:if="${reportSuccess}" class="notice notice-success" role="alert">
+        <div class="notice-body" th:text="${reportSuccess}"></div>
+        <button type="button" class="notice-close" data-alert-close aria-label="Dismiss">&times;</button>
+    </div>
+    <div th:if="${reportError}" class="notice notice-error" role="alert">
+        <div class="notice-body" th:text="${reportError}"></div>
+        <button type="button" class="notice-close" data-alert-close aria-label="Dismiss">&times;</button>
+    </div>
+
+    <!-- Destination Masthead & Switcher -->
+    <section class="masthead">
+        <div>
+            <div class="masthead-tags">
+                <span class="pill pill-dark" th:text="${place.datasetRegion}">Pune City</span>
+                <span class="pill pill-neutral" th:text="${place.broadCategory}">Heritage / Historical</span>
+                <span class="pill pill-accent" th:text="${place.category}">Fort &amp; Trekking</span>
+            </div>
+            <h1 class="masthead-title" th:text="${place.name}">Sinhagad Fort</h1>
+            <div class="masthead-meta">
+                <span th:text="${place.location}">Location</span>
+                <span>&middot;</span>
+                <span>Forecast for <strong th:text="${#temporals.format(visitDate, 'EEEE, dd MMM yyyy')}"></strong></span>
+            </div>
+            <div th:if="${userPlan != null}" class="text-sm text-success fw-semibold" style="margin-top: 0.55rem;">
+                Your planned visit: <span th:text="${userPlan.timeSlot}">MORNING</span>
+                (<span th:text="${userPlan.groupSize}">1</span> traveler<span th:if="${userPlan.groupSize > 1}">s</span>)
+            </div>
+        </div>
+
+        <div class="stack-sm">
+            <form th:action="@{/predictions/{id}(id=${place.placeId})}" method="get" class="switcher-form">
+                <div class="field">
+                    <label for="switchPlace" class="field-label text-xs">Switch destination</label>
+                    <select id="switchPlace" class="select select-sm"
+                            onchange="window.location.href='/predictions/' + this.value + '?date=' + document.getElementById('switchDate').value">
+                        <option th:each="p : ${allPlaces}"
+                                th:value="${p.placeId}"
+                                th:selected="${p.placeId == place.placeId}"
+                                th:text="${p.name}"></option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="switchDate" class="field-label text-xs">Visit date</label>
+                    <input type="date" id="switchDate" name="date" class="input input-sm"
+                           th:value="${visitDate}" th:attr="min=${minDate}">
+                </div>
+                <button type="submit" class="btn btn-dark btn-sm">Update</button>
+            </form>
+            <div style="text-align: right;">
+                <a th:href="@{/plan-visit}" class="btn btn-outline btn-sm">Edit my planned slot / group</a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Main Forecast + Live Status Row -->
+    <div class="grid-2-equal">
+        <!-- Future Crowd Prediction -->
+        <section class="panel" style="display: flex; flex-direction: column;">
+            <div class="card-header-row">
+                <h2 class="card-title">Future Crowd Prediction</h2>
+                <span class="pill pill-lg"
+                      th:classappend="${prediction.crowdLevel.badgeClass}"
+                      th:text="${prediction.crowdLevel.name()}">LOW</span>
+            </div>
+
+            <div class="score-layout">
+                <div class="score-box">
+                    <div class="gauge-num" th:text="${prediction.futureCrowdScore}">42</div>
+                    <div class="gauge-den">Score / 100</div>
+                </div>
+
+                <div class="stack-md">
+                    <div>
+                        <div style="display:flex; justify-content:space-between; font-size:0.84rem; font-weight:600; margin-bottom:0.35rem;">
+                            <span>Predicted crowd intensity</span>
+                            <span class="mono" th:text="${prediction.futureCrowdScore + '%'}">42%</span>
+                        </div>
+                        <div class="meter">
+                            <div class="meter-fill"
+                                 role="progressbar"
+                                 th:classappend="${prediction.crowdLevel.badgeClass}"
+                                 th:style="'width: ' + ${prediction.futureCrowdScore} + '%'"
+                                 th:attr="aria-valuenow=${prediction.futureCrowdScore}"
+                                 aria-valuemin="0" aria-valuemax="100"></div>
+                        </div>
+                    </div>
+
+                    <div class="form-grid-2">
+                        <div class="tile">
+                            <div class="tile-label">Planned visitors</div>
+                            <div class="tile-value mono">
+                                <span th:text="${prediction.plannedVisitors}">0</span>
+                                <span class="text-sm text-muted fw-semibold"
+                                      th:text="'/ ' + ${place.appThresholdCapacity}">/ 100</span>
+                            </div>
+                            <div class="tile-sub" th:text="${prediction.activeTripPlansCount + ' active plans'}">0 active plans</div>
+                        </div>
+
+                        <div class="tile">
+                            <div class="tile-label">Calendar surge</div>
+                            <div class="tile-value mono"
+                                 th:text="${#numbers.formatDecimal(prediction.calendarSurgeFactor, 1, 2)}">0.25</div>
+                            <div class="tile-sub" th:text="${prediction.calendarFactorReason}">Regular Weekday</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="slot-footer">
+                <div class="row-wrap">
+                    <span class="text-muted fw-semibold">By slot:</span>
+                    <span class="pill pill-neutral">Morning <strong class="mono" th:text="${prediction.morningVisitors}">0</strong></span>
+                    <span class="pill pill-neutral">Afternoon <strong class="mono" th:text="${prediction.afternoonVisitors}">0</strong></span>
+                    <span class="pill pill-neutral">Evening <strong class="mono" th:text="${prediction.eveningVisitors}">0</strong></span>
+                </div>
+                <div class="row-wrap text-muted">
+                    <span>Demand ratio <strong class="mono" th:text="${#numbers.formatDecimal(prediction.demandRatio, 1, 2)}">0.00</strong></span>
+                    <span th:if="${prediction.holidayMatch}" class="pill tone-overcrowded">
+                        Holiday: <span th:text="${prediction.holidayName}"></span>
+                    </span>
+                    <span th:if="${prediction.peakSeasonMatch}" class="pill tone-moderate">
+                        Peak Season
+                    </span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Live Crowd Status -->
+        <section class="panel" id="live-crowd" style="display: flex; flex-direction: column;">
+            <div class="card-header-row">
+                <h2 class="card-title">Live Crowd Status</h2>
+                <span class="pill pill-neutral">Last 3 hours</span>
+            </div>
+
+            <div th:if="${liveSummary.hasReports()}" class="stack-md" style="margin-bottom: 1.25rem;">
+                <div>
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.4rem;">
+                        <span class="text-sm fw-semibold">Current live level</span>
+                        <span class="pill"
+                              th:classappend="${liveSummary.liveCrowdLevel.badgeClass}"
+                              th:text="${liveSummary.liveCrowdLevel.name() + ' (' + liveSummary.liveScore + '%)'}">
+                            MODERATE
+                        </span>
+                    </div>
+                    <div class="meter">
+                        <div class="meter-fill"
+                             th:classappend="${liveSummary.liveCrowdLevel.badgeClass}"
+                             th:style="'width: ' + ${liveSummary.liveScore} + '%'"></div>
+                    </div>
+                </div>
+
+                <div class="form-grid-2">
+                    <div class="tile">
+                        <div class="tile-label">Latest parking</div>
+                        <span class="pill"
+                              th:classappend="${liveSummary.latestParkingStatus.badgeClass}"
+                              th:text="${liveSummary.latestParkingStatus.label}">AVAILABLE</span>
+                    </div>
+                    <div class="tile">
+                        <div class="tile-label">Avg entry wait</div>
+                        <div class="tile-value mono" style="font-size: 1.05rem;"
+                             th:text="${liveSummary.averageWaitMinutes != null ? liveSummary.averageWaitMinutes + ' mins' : 'Not reported'}">
+                            10 mins
+                        </div>
+                    </div>
+                </div>
+
+                <div class="text-sm text-muted">
+                    <strong class="mono" th:text="${liveSummary.recentReports.size()}">0</strong> recent report(s)
+                    &middot; <span class="mono" th:text="${liveSummary.verifiedCount}">0</span> GPS verified on-site
+                </div>
+            </div>
+
+            <div th:unless="${liveSummary.hasReports()}" class="empty-state" style="margin-bottom: 1.25rem;">
+                No live crowd reports in the last 3 hours. At the spot right now? Share the first ground update.
+            </div>
+
+            <div style="margin-top: auto;">
+                <button type="button" class="btn btn-primary btn-block" data-modal-open="#liveReportModal">
+                    Report live crowd &amp; parking
+                </button>
+            </div>
+        </section>
+    </div>
+
+    <!-- Less Crowded Alternatives Nearby -->
+    <section th:if="${!#lists.isEmpty(alternatives)}" class="panel panel-forest">
+        <div style="margin-bottom: 1rem;">
+            <span class="pill pill-forest" style="margin-bottom: 0.45rem;">Quieter Detour Picks</span>
+            <h2 style="font-size: 1.35rem; margin-bottom: 0.25rem;">Less Crowded Alternatives Nearby</h2>
+            <p class="text-sm text-muted">
+                Because <strong th:text="${place.name}">this spot</strong> shows elevated crowd pressure, consider these calmer
+                <span th:text="${place.broadCategory}"></span> spots in <span th:text="${place.datasetRegion}"></span>:
+            </p>
+        </div>
+
+        <div class="grid-3">
+            <article class="subcard" th:each="alt : ${alternatives}">
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.5rem; margin-bottom:0.4rem;">
+                    <h3 style="font-size: 1.08rem;" th:text="${alt.place.name}">Alternative</h3>
+                    <span class="pill"
+                          th:classappend="${alt.effectiveLevel.badgeClass}"
+                          th:text="${alt.effectiveLevel.name() + ' (' + alt.effectiveScore + ')'}">LOW</span>
+                </div>
+                <div class="text-xs text-muted" style="margin-bottom: 0.5rem;" th:text="${alt.place.location}"></div>
+                <p class="text-sm" style="color: var(--ink-soft);" th:text="${alt.place.transportDistance}"></p>
+                <div class="text-xs text-muted" style="margin-bottom: 0.9rem;">
+                    Entry: <span th:text="${alt.place.entryFeeCost}"></span> &middot;
+                    Duration: <span th:text="${alt.place.idealDuration}"></span>
+                </div>
+                <a th:href="@{/predictions/{id}(id=${alt.place.placeId}, date=${visitDate})}"
+                   class="btn btn-outline-forest btn-sm" style="margin-top: auto;">
+                    Check forecast &rarr;
+                </a>
+            </article>
+        </div>
+    </section>
+
+    <!-- Destination Travel Guide -->
+    <section class="panel">
+        <h2 style="font-size: 1.3rem; margin-bottom: 0.5rem;">Destination field guide</h2>
+        <p class="text-sm" style="color: var(--ink-soft); margin-bottom: 1.15rem;" th:text="${place.highlights}">Highlights</p>
+
+        <div class="grid-3">
+            <div class="tile">
+                <div class="tile-label">Transport &amp; distance</div>
+                <div class="text-sm" th:text="${place.transportDistance}">Transport</div>
+            </div>
+            <div class="tile">
+                <div class="tile-label">Opening hours</div>
+                <div class="text-sm" th:text="${place.openingTimings}">Timings</div>
+            </div>
+            <div class="tile">
+                <div class="tile-label">Entry fee</div>
+                <div class="text-sm">
+                    <span th:text="${place.entryFeeCost}">Fee</span>
+                    <span class="text-muted mono" th:if="${place.minimumFeeInr != null}">
+                        (Min ₹<span th:text="${#numbers.formatDecimal(place.minimumFeeInr, 1, 0)}">0</span>)
+                    </span>
+                </div>
+            </div>
+            <div class="tile">
+                <div class="tile-label">Best season &amp; peak days</div>
+                <div class="text-sm" th:text="${place.bestSeason}">Season</div>
+                <div class="tile-sub" th:if="${place.peakCrowdInfo != null}">
+                    Peak: <span th:text="${place.peakCrowdInfo}"></span>
+                </div>
+            </div>
+            <div class="tile">
+                <div class="tile-label">Ideal duration</div>
+                <div class="text-sm" th:text="${place.idealDuration}">Duration</div>
+                <div class="tile-sub mono">
+                    (<span th:text="${place.durationMinHours}">1</span>–<span th:text="${place.durationMaxHours}">2</span> hrs)
+                </div>
+            </div>
+            <div class="tile">
+                <div class="tile-label">Suitable for</div>
+                <div class="text-sm" th:text="${place.suitableFor}">Suitable For</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Live Crowd Feed -->
+    <section class="panel">
+        <div class="card-header-row" style="margin-bottom: 1rem;">
+            <h2 style="font-size: 1.3rem;">Live traveler feed (last 3 hours)</h2>
+            <button type="button" class="btn btn-outline btn-sm" data-modal-open="#liveReportModal">
+                + Add live update
+            </button>
+        </div>
+
+        <div th:if="${#lists.isEmpty(liveSummary.recentReports)}" class="empty-state">
+            No live visitor reports within the past 3 hours.
+        </div>
+
+        <div class="grid-2-cards" th:unless="${#lists.isEmpty(liveSummary.recentReports)}">
+            <article class="subcard" th:each="report : ${liveSummary.recentReports}">
+                <div class="report-header">
+                    <div class="author-row">
+                        <span class="avatar-initials" th:text="${#strings.substring(report.user.fullName, 0, 1)}">T</span>
+                        <div>
+                            <div class="fw-bold text-sm" th:text="${report.user.fullName}">Traveler</div>
+                            <div class="text-xs text-muted mono"
+                                 th:text="${#temporals.format(report.reportedAt, 'dd MMM yyyy, hh:mm a')}">Time</div>
+                        </div>
+                    </div>
+
+                    <div class="row-wrap" style="justify-content: flex-end;">
+                        <span class="pill"
+                              th:classappend="${report.crowdLevel.badgeClass}"
+                              th:text="${report.crowdLevel.name()}">HIGH</span>
+                        <span th:if="${report.isVerifiedOnSite}" class="pill pill-forest">
+                            Verified On-Site
+                        </span>
+                    </div>
+                </div>
+
+                <div class="row-wrap" style="margin-bottom: 0.6rem;">
+                    <span class="pill"
+                          th:classappend="${report.parkingStatus.badgeClass}"
+                          th:text="'Parking: ' + ${report.parkingStatus.label}">Parking</span>
+                    <span th:if="${report.waitTimeMinutes != null}"
+                          class="pill pill-neutral mono"
+                          th:text="'Wait: ~' + ${report.waitTimeMinutes} + ' mins'">Wait</span>
+                </div>
+
+                <p class="text-sm" style="color: var(--ink-soft);" th:if="${report.comment != null}" th:text="${report.comment}"></p>
+
+                <div th:if="${report.photoUrl != null}" style="margin-top: 0.5rem;">
+                    <a th:href="${report.photoUrl}" target="_blank" rel="noopener">
+                        <img th:src="${report.photoUrl}" alt="Live crowd photo" class="report-photo-thumb">
+                    </a>
+                </div>
+            </article>
+        </div>
+    </section>
+</main>
+
+<!-- Live Crowd Report Sheet -->
+<div class="sheet-overlay" id="liveReportModal" tabindex="-1" aria-labelledby="liveReportModalLabel" aria-hidden="true">
+    <div class="sheet-box" role="dialog" aria-modal="true">
+        <form th:action="@{/places/{id}/reports(id=${place.placeId})}"
+              th:object="${liveReportForm}"
+              method="post"
+              enctype="multipart/form-data">
+            <input type="hidden" name="redirectDate" th:value="${visitDate}">
+            <input type="hidden" id="userLatInput" th:field="*{userLat}">
+            <input type="hidden" id="userLngInput" th:field="*{userLng}">
+
+            <div class="sheet-head">
+                <h3 id="liveReportModalLabel" style="font-size: 1.25rem;">
+                    Report live crowd at <span th:text="${place.name}">Place</span>
+                </h3>
+                <button type="button" class="notice-close" data-modal-close aria-label="Close">&times;</button>
+            </div>
+
+            <div class="sheet-body stack-md">
+                <div class="form-grid-2">
+                    <div class="field">
+                        <label for="crowdLevel" class="field-label">Current crowd level *</label>
+                        <select id="crowdLevel" class="select" th:field="*{crowdLevel}" required>
+                            <option value="">Select crowd level...</option>
+                            <option th:each="lvl : ${crowdLevels}"
+                                    th:value="${lvl}"
+                                    th:text="${lvl.label + ' (' + lvl.name() + ')'}"></option>
+                        </select>
+                    </div>
+
+                    <div class="field">
+                        <label for="parkingStatus" class="field-label">Parking status *</label>
+                        <select id="parkingStatus" class="select" th:field="*{parkingStatus}" required>
+                            <option value="">Select parking status...</option>
+                            <option th:each="ps : ${parkingStatuses}"
+                                    th:value="${ps}"
+                                    th:text="${ps.label}"></option>
+                        </select>
+                    </div>
+
+                    <div class="field">
+                        <label for="waitTimeMinutes" class="field-label">Est. entry / ticket wait (mins)</label>
+                        <input type="number" id="waitTimeMinutes" class="input"
+                               th:field="*{waitTimeMinutes}" min="0" max="300" placeholder="e.g., 15">
+                    </div>
+
+                    <div class="field">
+                        <label for="reportPhotoInput" class="field-label">Optional photo (max 5 MB, JPG/PNG/WebP)</label>
+                        <input type="file" id="reportPhotoInput" name="photo" class="input"
+                               accept="image/jpeg,image/png,image/webp">
+                        <div id="photoClientError" class="field-error d-none"></div>
+                    </div>
+                </div>
+
+                <div class="d-none" id="photoPreviewContainer">
+                    <div class="field-label" style="margin-bottom: 0.35rem;">Photo preview</div>
+                    <img id="photoPreviewImg" src="" alt="Preview" class="report-photo-thumb">
+                </div>
+
+                <div class="field">
+                    <label for="comment" class="field-label">Gate, trail, or parking note</label>
+                    <textarea id="comment" class="textarea" rows="3" th:field="*{comment}"
+                              maxlength="500"
+                              placeholder="Share current queue length, weather, trail congestion, or parking tips..."></textarea>
+                </div>
+
+                <div class="gps-box">
+                    <div id="gpsStatusText" style="flex: 1; min-width: 200px;">
+                        Required: Verify you are within 2 km of <strong th:text="${place.name}"></strong>
+                        via GPS to submit a <strong>Verified On-Site</strong> report.
+                    </div>
+                    <button type="button" id="captureGpsBtn" class="btn btn-outline btn-sm">
+                        Verify GPS location
+                    </button>
+                </div>
+            </div>
+
+            <div class="sheet-foot">
+                <button type="button" class="btn btn-outline" data-modal-close>Cancel</button>
+                <button type="submit" class="btn btn-primary">Submit live report</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

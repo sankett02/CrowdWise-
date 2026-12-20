@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:fragment="head(pageTitle)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${pageTitle} + ' | CrowdWise Pune'">CrowdWise Pune</title>
+    <link th:href="@{/css/app.css}" rel="stylesheet">
+</head>
+<body>
+
+<header th:fragment="navbar" class="site-header">
+    <div class="page-shell header-inner">
+        <a class="brand-mark" th:href="@{/}">
+            <span class="brand-name">CrowdWise</span>
+            <span class="brand-sub">Pune &amp; Sahyadri</span>
+        </a>
+
+        <button class="nav-toggle" id="navToggle" type="button" aria-label="Toggle navigation" aria-expanded="false" sec:authorize="isAuthenticated()">
+            Menu
+        </button>
+
+        <div class="header-nav" id="mainNavbar" sec:authorize="isAuthenticated()">
+            <ul class="nav-links">
+                <li>
+                    <a class="nav-link" th:href="@{/plan-visit}">Plan Your Visit</a>
+                </li>
+                <li sec:authorize="hasRole('ADMIN')">
+                    <a class="nav-link" th:href="@{/admin}">Admin Console</a>
+                </li>
+            </ul>
+
+            <div class="header-user">
+                <span class="user-chip">
+                    <span sec:authentication="name">user@pune.travel</span>
+                    <span class="role-tag role-tag-admin" sec:authorize="hasRole('ADMIN')">ADMIN</span>
+                    <span class="role-tag role-tag-tourist" sec:authorize="hasRole('TOURIST')">TOURIST</span>
+                </span>
+                <form th:action="@{/logout}" method="post" style="margin:0;">
+                    <button type="submit" class="btn btn-outline btn-sm">Sign out</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</header>
+
+<footer th:fragment="footer" class="site-footer">
+    <div class="page-shell footer-inner">
+        <span>CrowdWise - Pune &amp; Sahyadri Crowd Prediction System</span>
+        <span>CDAC Mini Project</span>
+    </div>
+    <script th:src="@{/js/app.js}"></script>
+</footer>
+
+</body>
+</html>

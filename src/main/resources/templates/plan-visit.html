@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Plan Your Visit')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+<main class="page-shell page-section">
+    <div class="page-intro">
+        <div>
+            <div class="page-kicker">Step 1 &middot; Trip Selection</div>
+            <h1 class="page-title">Plan your Pune &amp; Sahyadri visit</h1>
+            <p class="page-lead">
+                Pick a destination, date, and group size to open its crowd forecast and live gate updates.
+                Your plan contributes anonymously to demand estimates without duplicate counting.
+            </p>
+        </div>
+        <div class="user-chip">
+            <span class="text-muted">Signed in as</span>
+            <strong th:text="${currentUser.fullName}">Traveler</strong>
+        </div>
+    </div>
+
+    <div th:if="${gateRequired}" class="notice notice-warn" role="alert">
+        <div class="notice-body">
+            <span><strong>Trip plan required:</strong> Choose your destination, date, and group size below to open crowd prediction dashboards.</span>
+        </div>
+    </div>
+    <div th:if="${errorMessage}" class="notice notice-error" role="alert">
+        <div class="notice-body" th:text="${errorMessage}"></div>
+    </div>
+
+    <div class="grid-2-asymmetric">
+        <!-- Plan Form -->
+        <section class="panel panel-lg">
+            <h2 style="font-size: 1.35rem; margin-bottom: 1.25rem;">Where &amp; when are you going?</h2>
+
+            <form th:action="@{/plan-visit}" th:object="${planVisitForm}" method="post" class="stack-md">
+                <div class="field">
+                    <label for="placeId" class="field-label">Tourist destination</label>
+                    <select class="select select-lg" id="placeId" th:field="*{placeId}" required>
+                        <option value="">Choose a Pune / Sahyadri destination...</option>
+                        <option th:each="p : ${places}"
+                                th:value="${p.placeId}"
+                                th:text="${p.name + ' (' + p.category + ' · ' + p.location + ')'}">
+                        </option>
+                    </select>
+                    <div class="field-error" th:if="${#fields.hasErrors('placeId')}" th:errors="*{placeId}"></div>
+                </div>
+
+                <div class="form-grid-2">
+                    <div class="field">
+                        <label for="visitDate" class="field-label">Planned visit date</label>
+                        <input type="date" class="input" id="visitDate" th:field="*{visitDate}"
+                               th:attr="min=${minDate}" required>
+                        <div class="quick-dates">
+                            <button type="button" class="btn btn-outline btn-sm"
+                                    th:attr="data-quick-date=${tomorrowDate}">
+                                Tomorrow
+                            </button>
+                            <button type="button" class="btn btn-outline btn-sm"
+                                    th:attr="data-quick-date=${dayAfterDate}">
+                                Day after tomorrow
+                            </button>
+                        </div>
+                        <div class="field-error" th:if="${#fields.hasErrors('visitDate')}" th:errors="*{visitDate}"></div>
+                    </div>
+
+                    <div class="field">
+                        <label for="timeSlot" class="field-label">Preferred time slot</label>
+                        <select class="select" id="timeSlot" th:field="*{timeSlot}" required>
+                            <option th:each="slot : ${timeSlots}"
+                                    th:value="${slot}"
+                                    th:text="${slot.displayName}"></option>
+                        </select>
+                        <div class="field-error" th:if="${#fields.hasErrors('timeSlot')}" th:errors="*{timeSlot}"></div>
+                    </div>
+                </div>
+
+                <div class="field">
+                    <label for="groupSize" class="field-label">Group size (travelers)</label>
+                    <div class="stepper">
+                        <button type="button" class="stepper-btn" data-step-target="groupSize" data-step-delta="-1" aria-label="Decrease group size">−</button>
+                        <input type="number" class="stepper-input" id="groupSize" th:field="*{groupSize}"
+                               min="1" max="100" required>
+                        <button type="button" class="stepper-btn" data-step-target="groupSize" data-step-delta="1" aria-label="Increase group size">+</button>
+                    </div>
+                    <div class="field-hint">
+                        Re-submitting for the same place and date updates your existing plan rather than duplicating counts.
+                    </div>
+                    <div class="field-error" th:if="${#fields.hasErrors('groupSize')}" th:errors="*{groupSize}"></div>
+                </div>
+
+                <div style="padding-top: 0.4rem;">
+                    <button type="submit" class="btn btn-primary btn-lg btn-block">
+                        Save trip plan &amp; open forecast
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <!-- Sidebar -->
+        <aside class="stack-lg">
+            <section class="panel">
+                <h3 style="font-size: 1.15rem; margin-bottom: 0.9rem;">Your upcoming saved plans</h3>
+
+                <div th:if="${#lists.isEmpty(upcomingPlans)}" class="empty-state">
+                    No upcoming plans yet. Submit your first trip on the left to unlock its forecast.
+                </div>
+
+                <div class="plan-list" th:unless="${#lists.isEmpty(upcomingPlans)}">
+                    <a th:each="plan : ${upcomingPlans}"
+                       th:href="@{/plan-visit/resume/{id}(id=${plan.planId})}"
+                       class="plan-item">
+                        <div>
+                            <div class="fw-bold" th:text="${plan.place.name}">Sinhagad Fort</div>
+                            <div class="text-xs text-muted">
+                                <span class="mono" th:text="${#temporals.format(plan.visitDate, 'EEE, dd MMM yyyy')}"></span>
+                                &middot; <span th:text="${plan.timeSlot}">MORNING</span>
+                            </div>
+                        </div>
+                        <div class="row-wrap">
+                            <span class="pill pill-accent mono" th:text="${plan.groupSize + ' pax'}">1 pax</span>
+                            <span class="text-xs fw-semibold" style="color: var(--accent);">Open &rarr;</span>
+                        </div>
+                    </a>
+                </div>
+            </section>
+
+            <section class="panel">
+                <h3 style="font-size: 1.05rem; margin-bottom: 0.75rem;">How the forecast is calculated</h3>
+                <ul class="rule-list">
+                    <li><strong>60% App Demand Ratio:</strong> Planned traveler headcount divided by the spot's comfortable threshold capacity.</li>
+                    <li><strong>40% Calendar &amp; Season Surge:</strong> Weekday baseline (0.25), weekend (0.60–0.70), and holiday or peak season (0.90).</li>
+                    <li><strong>Quiet Alternatives:</strong> Automatically highlights calmer spots in the same region when a place hits High or Overcrowded.</li>
+                </ul>
+            </section>
+        </aside>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>
